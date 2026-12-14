@@ -67,7 +67,6 @@ function Admin() {
     cargarMensajes();
   }, []);
 
-  // Mantiene los mensajes pendientes arriba y los vistos debajo
   const mensajesOrdenados = useMemo(() => {
     return [...mensajes].sort((a, b) => {
       const aVisto = a.estado === 'VISTO' ? 1 : 0;
@@ -432,7 +431,6 @@ function Admin() {
         </div>
       )}
 
-      {/* Modal para leer y responder el mensaje */}
       {mensajeSeleccionado && (
         <div
           className="modal show d-block"
