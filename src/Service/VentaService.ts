@@ -9,8 +9,13 @@ export interface DetalleVentaPayload {
   cantidad: number;
 }
 
+export interface DetalleVentaResponse extends DetalleVentaPayload {
+  id?: number;
+  subtotal: number;
+}
+
 export interface VentaPayload {
-  usuarioId?: number | null;
+  usuarioId: number;
   usuarioEmail: string;
   usuarioNombre: string;
   metodoPago?: string;
@@ -18,11 +23,17 @@ export interface VentaPayload {
   detalles: DetalleVentaPayload[];
 }
 
-export interface VentaResponse extends VentaPayload {
+export interface VentaResponse {
   id: number;
+  usuarioId: number | null;
+  usuarioEmail: string;
+  usuarioNombre: string;
   fecha: string;
   total: number;
-  estado: string;
+  estado: 'COMPLETADA' | 'ENVIADO' | 'ENTREGADO' | 'ANULADA' | string;
+  metodoPago?: string;
+  direccionEnvio?: string;
+  detalles: DetalleVentaResponse[];
 }
 
 export const ventaService = {
@@ -53,6 +64,18 @@ export const ventaService = {
     const response = await fetch(`${API_URL}/usuario/${encodeURIComponent(email)}`);
     if (!response.ok) {
       throw new Error('Error al obtener el historial del usuario.');
+    }
+    return response.json();
+  },
+
+  async actualizarEstado(id: number, estado: string): Promise<VentaResponse> {
+    const response = await fetch(`${API_URL}/${id}/estado`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado }),
+    });
+    if (!response.ok) {
+      throw new Error('No se pudo actualizar el estado de la venta.');
     }
     return response.json();
   },

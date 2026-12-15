@@ -3,7 +3,9 @@ import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 
 interface AuthContextType {
-  usuario: string | null;
+  usuario: string | null;          // email
+  usuarioId: number | null;
+  usuarioNombre: string | null;    // nombre + apellido real
   rol: 'admin' | 'user' | null;
   login: (correo: string, password: string) => Promise<boolean>;
   registrar: (nombre: string, correo: string, password: string, apellido?: string) => Promise<boolean>;
@@ -11,13 +13,25 @@ interface AuthContextType {
 }
 
 const API_URL = 'http://localhost:8081/api/usuarios';
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+function leerId(): number | null {
+  const raw = localStorage.getItem('sv_user_id');
+  if (!raw || raw === 'null' || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<string | null>(localStorage.getItem('sv_user'));
+  const [usuarioId, setUsuarioId] = useState<number | null>(leerId);
+  const [usuarioNombre, setUsuarioNombre] = useState<string | null>(
+    localStorage.getItem('sv_user_nombre')
+  );
   const [rol, setRol] = useState<'admin' | 'user' | null>(
-    localStorage.getItem('sv_user') ? ((localStorage.getItem('sv_rol') as 'admin' | 'user') || 'user') : null
+    localStorage.getItem('sv_user')
+      ? ((localStorage.getItem('sv_rol') as 'admin' | 'user') || 'user')
+      : null
   );
 
   const registrar = async (
@@ -36,14 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await fetch(`${API_URL}/registro`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nombre,
-          apellido,
-          email: correo,
-          password,
-        }),
+        body: JSON.stringify({ nombre, apellido, email: correo, password }),
       });
-
       return response.ok;
     } catch (error) {
       console.error('Error al registrar usuario:', error);
@@ -59,17 +67,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ correo, password }),
       });
 
-      if (!response.ok) {
-        return false;
-      }
+      if (!response.ok) return false;
 
       const data = await response.json();
+      // data = { id, rol, nombre, apellido, email }
       const rolMapeado: 'admin' | 'user' = data.rol === 'ADMIN' ? 'admin' : 'user';
       const emailUsuario = data.email || correo;
+      const nombreReal =
+        [data.nombre, data.apellido].filter(Boolean).join(' ').trim() || emailUsuario;
+      const id: number | null = data.id != null ? Number(data.id) : null;
 
       setUsuario(emailUsuario);
+      setUsuarioId(id);
+      setUsuarioNombre(nombreReal);
       setRol(rolMapeado);
+
       localStorage.setItem('sv_user', emailUsuario);
+      localStorage.setItem('sv_user_id', id != null ? String(id) : '');
+      localStorage.setItem('sv_user_nombre', nombreReal);
       localStorage.setItem('sv_rol', rolMapeado);
       return true;
     } catch (error) {
@@ -80,13 +95,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     setUsuario(null);
+    setUsuarioId(null);
+    setUsuarioNombre(null);
     setRol(null);
     localStorage.removeItem('sv_user');
+    localStorage.removeItem('sv_user_id');
+    localStorage.removeItem('sv_user_nombre');
     localStorage.removeItem('sv_rol');
+    localStorage.removeItem('sv_cart');
   };
 
   return (
-    <AuthContext.Provider value={{ usuario, rol, login, registrar, logout }}>
+    <AuthContext.Provider
+      value={{ usuario, usuarioId, usuarioNombre, rol, login, registrar, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
