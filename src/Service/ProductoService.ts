@@ -1,65 +1,63 @@
-// src/services/productService.ts
-import { productosIniciales, type Producto } from '../data/Producto';
+import type { Producto } from '../data/Producto';
 
-// Estado en memoria que inicia cargando todos los productos enriquecidos
-let db: Producto[] = [...productosIniciales];
+const BASE_URL = 'http://localhost:8083/api/productos';
 
 export const productoService = {
-  // READ (Obtener todos los productos)
-  getAll: (): Producto[] => {
-    return db;
-  },
-
-  // READ (Obtener por ID para la vista de detalle)
-  getById: (id: number): Producto | undefined => {
-    return db.find((p) => p.id === id);
-  },
-
-  // CREATE (Agregar nuevo producto desde el panel de administración)
-  create: (nuevoProducto: Omit<Producto, 'id'>): Producto => {
-    const nuevoId = db.length > 0 ? Math.max(...db.map((p) => p.id)) + 1 : 1;
-    const producto: Producto = { ...nuevoProducto, id: nuevoId };
-    db.push(producto);
-    return producto;
-  },
-
-  // UPDATE (Editar producto existente)
-  update: (id: number, productoActualizado: Partial<Producto>): Producto | null => {
-    const index = db.findIndex((p) => p.id === id);
-    if (index !== -1) {
-      db[index] = { ...db[index], ...productoActualizado };
-      return db[index];
+  // READ (Obtener todos los productos desde msProductos)
+  getAll: async (): Promise<Producto[]> => {
+    const res = await fetch(BASE_URL);
+    if (!res.ok) {
+      throw new Error(`Error al obtener productos (${res.status})`);
     }
-    return null;
+    return res.json();
+  },
+
+  // READ (Obtener por ID)
+  getById: async (id: number): Promise<Producto | null> => {
+    const res = await fetch(`${BASE_URL}/${id}`);
+    if (res.status === 404) {
+      return null;
+    }
+    if (!res.ok) {
+      throw new Error(`Error al obtener el producto ${id} (${res.status})`);
+    }
+    return res.json();
+  },
+
+  // CREATE (Crear nuevo producto)
+  create: async (nuevoProducto: Omit<Producto, 'id'>): Promise<Producto> => {
+    const res = await fetch(BASE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nuevoProducto),
+    });
+    if (!res.ok) {
+      throw new Error(`Error al crear producto (${res.status})`);
+    }
+    return res.json();
+  },
+
+  // UPDATE (Actualizar producto existente)
+  update: async (id: number, productoActualizado: Partial<Producto>): Promise<Producto> => {
+    const res = await fetch(`${BASE_URL}/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(productoActualizado),
+    });
+    if (!res.ok) {
+      throw new Error(`Error al actualizar producto ${id} (${res.status})`);
+    }
+    return res.json();
   },
 
   // DELETE (Eliminar producto)
-  delete: (id: number): boolean => {
-    const index = db.findIndex((p) => p.id === id);
-    if (index !== -1) {
-      db.splice(index, 1);
-      return true;
+  delete: async (id: number): Promise<boolean> => {
+    const res = await fetch(`${BASE_URL}/${id}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      throw new Error(`Error al eliminar producto ${id} (${res.status})`);
     }
-    return false;
+    return true;
   },
-
-  // FILTRO DE BÚSQUEDA Y CATEGORÍA
-  search: (termino: string, categoria?: string): Producto[] => {
-    let filtrados = db;
-
-    if (termino) {
-      const query = termino.toLowerCase();
-      filtrados = filtrados.filter(
-        (p) =>
-          p.titulo.toLowerCase().includes(query) ||
-          p.codigo.toLowerCase().includes(query)
-      );
-    }
-
-    if (categoria && categoria !== 'Todas') {
-      filtrados = filtrados.filter((p) => p.categoria === categoria);
-    }
-
-    return filtrados;
-  }
 };

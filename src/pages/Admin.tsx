@@ -14,10 +14,12 @@ interface MensajeContacto {
   fechaCreacion?: string;
 }
 
-const formInicial = {
+const formInicial: Omit<Producto, 'id'> = {
   codigo: '',
   titulo: '',
   descripcion: '',
+  descripcionLarga: '',
+  especificaciones: [],
   precio: 0,
   categoria: 'Guitarras Acústicas',
   imagen: '/imagenes/productos/default.jpg'
@@ -27,6 +29,8 @@ function Admin() {
   const [tabActiva, setTabActiva] = useState<'productos' | 'mensajes'>('productos');
 
   const [productos, setProductos] = useState<Producto[]>([]);
+  const [cargandoProductos, setCargandoProductos] = useState(false);
+  const [errorProductos, setErrorProductos] = useState('');
   const [formData, setFormData] = useState<Omit<Producto, 'id'>>(formInicial);
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [errores, setErrores] = useState<{ [key: string]: string }>({});
@@ -39,8 +43,19 @@ function Admin() {
   const [errorRespuesta, setErrorRespuesta] = useState('');
   const [enviandoRespuesta, setEnviandoRespuesta] = useState(false);
 
-  const cargarProductos = () => {
-    setProductos(productoService.getAll());
+  const cargarProductos = async () => {
+    setCargandoProductos(true);
+    setErrorProductos('');
+    try {
+      const lista = await productoService.getAll();
+      setProductos(Array.isArray(lista) ? lista : []);
+    } catch (error) {
+      console.error('Error al cargar productos:', error);
+      setProductos([]);
+      setErrorProductos('No se pudieron cargar los productos desde el servidor (puerto 8083).');
+    } finally {
+      setCargandoProductos(false);
+    }
   };
 
   const cargarMensajes = async () => {
@@ -160,21 +175,26 @@ function Admin() {
     return Object.keys(nuevosErrores).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validarFormulario()) return;
 
-    if (editandoId !== null) {
-      productoService.update(editandoId, formData);
-      setEditandoId(null);
-      alert('Producto actualizado correctamente');
-    } else {
-      productoService.create(formData);
-      alert('Producto creado correctamente');
-    }
+    try {
+      if (editandoId !== null) {
+        await productoService.update(editandoId, { ...formData, id: editandoId });
+        setEditandoId(null);
+        alert('Producto actualizado correctamente');
+      } else {
+        await productoService.create(formData);
+        alert('Producto creado correctamente');
+      }
 
-    setFormData(formInicial);
-    cargarProductos();
+      setFormData(formInicial);
+      await cargarProductos();
+    } catch (error) {
+      console.error('Error al guardar producto:', error);
+      alert('No se pudo guardar el producto en el servidor (puerto 8083).');
+    }
   };
 
   const handleEdit = (prod: Producto) => {
@@ -182,6 +202,8 @@ function Admin() {
       codigo: prod.codigo,
       titulo: prod.titulo,
       descripcion: prod.descripcion,
+      descripcionLarga: prod.descripcionLarga || '',
+      especificaciones: prod.especificaciones || [],
       precio: prod.precio,
       categoria: prod.categoria,
       imagen: prod.imagen
@@ -190,13 +212,18 @@ function Admin() {
     setErrores({});
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
     if (window.confirm('¿Estás seguro de eliminar este producto?')) {
-      productoService.delete(id);
-      cargarProductos();
-      if (editandoId === id) {
-        setEditandoId(null);
-        setFormData(formInicial);
+      try {
+        await productoService.delete(id);
+        await cargarProductos();
+        if (editandoId === id) {
+          setEditandoId(null);
+          setFormData(formInicial);
+        }
+      } catch (error) {
+        console.error('Error al eliminar producto:', error);
+        alert('No se pudo eliminar el producto.');
       }
     }
   };
@@ -322,7 +349,22 @@ function Admin() {
 
           <div className="col-md-8">
             <div className="bg-dark p-4 rounded border border-secondary">
-              <h3 className="text-white mb-3">Lista de Productos ({productos.length})</h3>
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <h3 className="text-white mb-0">Lista de Productos ({productos.length})</h3>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light"
+                  onClick={cargarProductos}
+                  disabled={cargandoProductos}
+                >
+                  {cargandoProductos ? 'Actualizando...' : 'Actualizar'}
+                </button>
+              </div>
+
+              {errorProductos && (
+                <div className="alert alert-danger py-2">{errorProductos}</div>
+              )}
+
               <div className="table-responsive">
                 <table className="table table-dark table-hover">
                   <thead>
