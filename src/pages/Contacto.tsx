@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import './Contacto.css';
 
 function Contacto() {
-  const { usuario, nombreUsuario } = useAuth();
+  const { usuario, usuarioNombre } = useAuth();
 
   const [formData, setFormData] = useState({
     nombre: '',
@@ -19,10 +19,10 @@ function Contacto() {
   useEffect(() => {
     setFormData((prev) => ({
       ...prev,
-      nombre: prev.nombre || nombreUsuario || '',
+      nombre: prev.nombre || usuarioNombre || '',
       correo: prev.correo || usuario || ''
     }));
-  }, [usuario, nombreUsuario]);
+  }, [usuario, usuarioNombre]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -85,7 +85,7 @@ function Contacto() {
 
       setEnviado(true);
       setFormData({
-        nombre: nombreUsuario || '',
+        nombre: usuarioNombre || '',
         correo: usuario || '',
         mensaje: ''
       });
